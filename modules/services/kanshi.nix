@@ -152,20 +152,6 @@ in {
             else fallbackProfile
           );
       };
-
-      # Make the systemd unit resilient & strictly scoped to active Wayland sessions:
-      # Won't degrade `systemctl --user` on TTY/SSH logins or compositor exits.
-      systemd.user.services.kanshi = {
-        Unit = {
-          ConditionEnvironment = "WAYLAND_DISPLAY";
-          PartOf = [cfg.systemdTarget];
-          After = [cfg.systemdTarget];
-        };
-        Service = {
-          Restart = lib.mkForce "on-failure";
-          RestartSec = 2;
-        };
-      };
     };
   };
 }
