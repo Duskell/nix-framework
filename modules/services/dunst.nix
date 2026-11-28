@@ -71,7 +71,7 @@ in {
   };
 
   config = mkIf cfg.enable {
-    framework.programs.stylix.disableTargets = mkIf (!cfg.stylixTg) ["dunst"];
+    framework.programs.stylix.disabledTargets = mkIf (!cfg.stylixTg) ["dunst"];
     home-manager.users.${config.framework.primaryUser} = {
       services.dunst = {
         enable = true;
