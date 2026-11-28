@@ -136,6 +136,7 @@ in {
     programs.sway = {
       enable = true;
       package = cfg.package;
+      xwayland = true;
       wrapperFeatures.gtk = true;
       extraOptions = lib.optional (!config.framework.drivers.nvidia.useOpenKernelDrivers) "--unsupported-gpu";
     };
@@ -175,7 +176,7 @@ in {
 
       systemd.user.services.low-battery-warning = {
         Unit = {
-          Description = "polkit-gnome-authentication-agent-1";
+          Description = "Low battery warning notification";
           Wants = ["graphical-session.target"];
           After = ["graphical-session.target"];
         };
@@ -212,6 +213,7 @@ in {
       wayland.windowManager.sway = {
         package = null;
         enable = true;
+        xwayland = true;
         checkConfig = false;
         systemd = {
           enable = true;
