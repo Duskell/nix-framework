@@ -174,12 +174,20 @@ in {
       ];
 
       systemd.user.services.low-battery-warning = {
-        wantedBy = ["graphical-session.target"];
-        partOf = ["graphical-session.target"];
-
-        serviceConfig = {
+        Unit = {
+          Description = "polkit-gnome-authentication-agent-1";
+          Wants = ["graphical-session.target"];
+          After = ["graphical-session.target"];
+        };
+        Install = {
+          WantedBy = ["graphical-session.target"];
+        };
+        Service = {
+          Type = "simple";
           ExecStart = "${pkgs.low-battery-warning}/bin/low-battery-warning";
           Restart = "on-failure";
+          RestartSec = 1;
+          TimeoutStopSec = 10;
         };
       };
 
