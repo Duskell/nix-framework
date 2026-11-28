@@ -136,7 +136,7 @@ in {
     programs.sway = {
       enable = true;
       package = cfg.package;
-      xwayland = true;
+      xwayland.enable = true;
       wrapperFeatures.gtk = true;
       extraOptions = lib.optional (!config.framework.drivers.nvidia.useOpenKernelDrivers) "--unsupported-gpu";
     };
