@@ -296,7 +296,11 @@ in {
                     XDG_SESSION_TYPE \
                     XDG_RUNTIME_DIR \
                     DBUS_SESSION_BUS_ADDRESS
-
+                '';
+                always = false;
+              }
+              {
+                command = ''
                   dbus-update-activation-environment --systemd \
                     WAYLAND_DISPLAY \
                     DISPLAY \
