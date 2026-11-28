@@ -145,7 +145,7 @@ in {
       enable = true;
       extraPortals = with pkgs; [xdg-desktop-portal-gtk xdg-desktop-portal-wlr];
       config.sway = {
-        default = ["wlr" "gtk"];
+        default = lib.mkForce ["wlr" "gtk"];
         "org.freedesktop.impl.portal.FileChooser" = ["gtk"];
         "org.freedesktop.impl.portal.OpenURI" = ["gtk"];
         "org.freedesktop.impl.portal.Settings" = ["gtk"];
