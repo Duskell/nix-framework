@@ -143,12 +143,14 @@ in {
 
     xdg.portal = {
       enable = true;
-      extraPortals = with pkgs; [xdg-desktop-portal-gtk];
-      config.common = {
-        default = ["gtk"];
+      extraPortals = with pkgs; [xdg-desktop-portal-gtk xdg-desktop-portal-wlr];
+      config.sway = {
+        default = ["wlr" "gtk"];
         "org.freedesktop.impl.portal.FileChooser" = ["gtk"];
         "org.freedesktop.impl.portal.OpenURI" = ["gtk"];
         "org.freedesktop.impl.portal.Settings" = ["gtk"];
+        "org.freedesktop.impl.portal.ScreenCast" = ["wlr"];
+        "org.freedesktop.impl.portal.Screenshot" = ["wlr"];
       };
     };
 
@@ -162,20 +164,6 @@ in {
     };
 
     security.polkit.enable = true;
-
-    # systemd.user.services.polkit-gnome-authentication-agent-1 = {
-    #   description = "polkit-gnome-authentication-agent-1";
-    #   wantedBy = ["graphical-session.target"];
-    #   wants = ["graphical-session.target"];
-    #   after = ["graphical-session.target"];
-    #   serviceConfig = {
-    #     Type = "simple";
-    #     ExecStart = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
-    #     Restart = "on-failure";
-    #     RestartSec = 1;
-    #     TimeoutStopSec = 10;
-    #   };
-    # };
 
     systemd.user.services.low-battery-warning = {
       wantedBy = ["default.target"];
@@ -299,7 +287,26 @@ in {
           startup =
             [
               {
-                command = "systemctl --user import-environment DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS";
+                command = ''
+                  systemctl --user import-environment \
+                    WAYLAND_DISPLAY \
+                    DISPLAY \
+                    XAUTHORITY \
+                    XDG_CURRENT_DESKTOP \
+                    XDG_SESSION_TYPE \
+                    XDG_RUNTIME_DIR \
+                    DBUS_SESSION_BUS_ADDRESS
+
+                  dbus-update-activation-environment --systemd \
+                    WAYLAND_DISPLAY \
+                    DISPLAY \
+                    XDG_CURRENT_DESKTOP \
+                    XDG_SESSION_TYPE
+                '';
+                always = false;
+              }
+              {
+                command = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
                 always = false;
               }
               # {
