@@ -65,39 +65,201 @@ in {
     };
 
     effects = {
-      enableBlur = mkOption {
-        type = types.bool;
-        default = true;
+      animations = {
+        enable = mkOption {
+          type = types.bool;
+          default = true;
+          description = "Enable SwayFX window open/move/resize animations.";
+        };
+        durationMs = mkOption {
+          type = types.int;
+          default = 250;
+          description = "Animation duration in milliseconds (0 disables animations).";
+        };
       };
 
-      blurRadius = mkOption {
-        type = types.int;
-        default = 5;
+      corners = {
+        radius = mkOption {
+          type = types.int;
+          default = 12;
+          description = "Window corner radius in pixels.";
+        };
+        smart = mkOption {
+          type = types.bool;
+          default = true;
+          description = "Auto-disable rounded corners on single tiled windows when gaps are 0.";
+        };
       };
 
-      blurPasses = mkOption {
-        type = types.int;
-        default = 2;
+      blur = {
+        enable = mkOption {
+          type = types.bool;
+          default = true;
+        };
+        xray = mkOption {
+          type = types.bool;
+          default = false;
+          description = "Floating windows blur the desktop wallpaper instead of windows beneath them.";
+        };
+        passes = mkOption {
+          type = types.int;
+          default = 3;
+        };
+        radius = mkOption {
+          type = types.int;
+          default = 6;
+        };
+        noise = mkOption {
+          type = types.float;
+          default = 0.02;
+        };
+        brightness = mkOption {
+          type = types.float;
+          default = 0.95;
+        };
+        contrast = mkOption {
+          type = types.float;
+          default = 1.05;
+        };
+        saturation = mkOption {
+          type = types.float;
+          default = 1.15;
+          description = "Boost >1.0 gives a vibrant macOS/Acrylic frosted glass look.";
+        };
       };
 
-      cornerRadius = mkOption {
-        type = types.int;
-        default = 10;
+      shadows = {
+        enable = mkOption {
+          type = types.bool;
+          default = true;
+        };
+        onCsd = mkOption {
+          type = types.bool;
+          default = false;
+          description = "Render shadows on GTK/CSD windows.";
+        };
+        blurRadius = mkOption {
+          type = types.int;
+          default = 20;
+        };
+        offset = {
+          x = mkOption {
+            type = types.int;
+            default = 0;
+          };
+          y = mkOption {
+            type = types.int;
+            default = 4;
+          };
+        };
+        color = mkOption {
+          type = types.str;
+          default = "#0000007F";
+        };
+        inactiveColor = mkOption {
+          type = types.str;
+          default = "#00000044";
+        };
       };
 
-      enableShadows = mkOption {
-        type = types.bool;
-        default = true;
+      dimming = {
+        inactive = mkOption {
+          type = types.float;
+          default = 0.05;
+          description = "Dim strength for unfocused windows (0.0 to 1.0).";
+        };
+        unfocusedColor = mkOption {
+          type = types.str;
+          default = "#000000FF";
+        };
+        urgentColor = mkOption {
+          type = types.str;
+          default = "#900000FF";
+        };
       };
 
-      enableAnimations = mkOption {
-        type = types.bool;
-        default = true;
+      layerEffects = mkOption {
+        type = types.attrsOf (types.submodule {
+          options = {
+            blur = mkOption {
+              type = types.bool;
+              default = true;
+            };
+            xray = mkOption {
+              type = types.bool;
+              default = false;
+            };
+            ignoreTransparent = mkOption {
+              type = types.bool;
+              default = true;
+              description = "Only blur pixels with alpha > 0 (essential for bars/notifications with transparent margins).";
+            };
+            shadows = mkOption {
+              type = types.bool;
+              default = false;
+            };
+            cornerRadius = mkOption {
+              type = types.nullOr types.int;
+              default = null;
+            };
+          };
+        });
+        default = {
+          # Inspect active namespaces anytime with:
+          # swaymsg -r -t get_outputs | jq '.[0].layer_shell_surfaces | .[] | .namespace'
+          "notifications" = {
+            blur = true;
+            ignoreTransparent = true;
+            shadows = true;
+            cornerRadius = 12;
+          };
+          "vicinae" = {
+            blur = true;
+            ignoreTransparent = true;
+            shadows = true;
+            cornerRadius = 12;
+          };
+          "quickshell" = {
+            blur = true;
+            ignoreTransparent = true;
+            shadows = false;
+          };
+        };
+        description = "SwayFX layer_effects keyed by wlr-layer-shell namespace.";
       };
 
-      inactiveDim = mkOption {
-        type = types.float;
-        default = 0.05;
+      windowRules = mkOption {
+        type = types.listOf (types.submodule {
+          options = {
+            criteria = mkOption {
+              type = types.str;
+              example = ''app_id="kitty"'';
+              description = "Sway criteria string (placed inside [...]).";
+            };
+            opacity = mkOption {
+              type = types.nullOr types.float;
+              default = null;
+            };
+            blur = mkOption {
+              type = types.nullOr types.bool;
+              default = null;
+            };
+            shadows = mkOption {
+              type = types.nullOr types.bool;
+              default = null;
+            };
+            dimInactive = mkOption {
+              type = types.nullOr types.float;
+              default = null;
+            };
+            saturation = mkOption {
+              type = types.nullOr types.float;
+              default = null;
+            };
+          };
+        });
+        default = [];
+        description = "Per-window SwayFX visual overrides (e.g., translucent blurred terminals, 0.0 dim on video players).";
       };
     };
 
@@ -162,6 +324,7 @@ in {
       };
       services = {
         dunst.enable = mkDefault true;
+        kanshi.enable = mkDefault true;
       };
     };
 
@@ -174,11 +337,37 @@ in {
         sway-contrib.grimshot
       ];
 
+      services.swayidle = {
+        enable = true;
+        events = [
+          {
+            event = "before-sleep";
+            command = "${cfg.lockCommand} -f";
+          }
+          {
+            event = "lock";
+            command = "${cfg.lockCommand} -f";
+          }
+        ];
+        timeouts = [
+          {
+            timeout = 300;
+            command = "${cfg.lockCommand} -f";
+          }
+          {
+            timeout = 600;
+            command = "${cfg.package}/bin/swaymsg 'output * power off'";
+            resumeCommand = "${cfg.package}/bin/swaymsg 'output * power on'";
+          }
+        ];
+      };
+
       systemd.user.services.low-battery-warning = {
         Unit = {
           Description = "Low battery warning notification";
           Wants = ["graphical-session.target"];
           After = ["graphical-session.target"];
+          PartOf = ["graphical-session.target"];
         };
         Install = {
           WantedBy = ["graphical-session.target"];
@@ -197,6 +386,7 @@ in {
           Description = "polkit-gnome-authentication-agent-1";
           Wants = ["graphical-session.target"];
           After = ["graphical-session.target"];
+          PartOf = ["graphical-session.target"];
         };
         Install = {
           WantedBy = ["graphical-session.target"];
@@ -223,6 +413,13 @@ in {
           input = {
             "*" = {
               xkb_layout = "hu";
+              repeat_delay = "250";
+              repeat_rate = "35";
+            };
+            "type:touchpad" = {
+              tap = "enabled";
+              natural_scroll = "enabled";
+              dwt = "enabled";
             };
           };
           modifier = cfg.modKey;
@@ -317,10 +514,6 @@ in {
           startup =
             [
               {
-                command = "systemctl --user restart low-battery-warning.service";
-                always = false;
-              }
-              {
                 command = "awww img ${
                   if config.framework.programs.stylix.enable
                   then "${config.framework.programs.stylix.wallpaper}"
@@ -329,51 +522,84 @@ in {
                 always = true;
               }
             ]
-            # ++ lib.optional config.framework.services.kanshi.enable {
-            #   command = "systemctl --user start kanshi.service";
-            #   always = false;
-            # }
-            ++ lib.optional config.framework.programs.vicinae.enable {
-              command = "vicinae server";
-              always = false;
-            }
             ++ cfg.startup;
 
           modes = cfg.modes;
         };
 
-        extraConfig = ''
-          # Animations
-          ${lib.optionalString cfg.effects.enableAnimations ''
+        extraConfig = let
+          fx = cfg.effects;
+          boolToEnable = b:
+            if b
+            then "enable"
+            else "disable";
 
-          ''}
+          renderLayerEffects = lib.concatStringsSep "\n" (
+            lib.mapAttrsToList (ns: lcfg: let
+              parts =
+                [
+                  "blur ${boolToEnable lcfg.blur}"
+                  "blur_xray ${boolToEnable lcfg.xray}"
+                  "blur_ignore_transparent ${boolToEnable lcfg.ignoreTransparent}"
+                  "shadows ${boolToEnable lcfg.shadows}"
+                ]
+                ++ lib.optional (lcfg.cornerRadius != null) "corner_radius ${toString lcfg.cornerRadius}";
+            in ''layer_effects "${ns}" "${lib.concatStringsSep "; " parts}"'')
+            fx.layerEffects
+          );
 
-          # Blur
-          ${lib.optionalString cfg.effects.enableBlur ''
-            blur enable
-            blur_xray disable
-            blur_passes ${toString cfg.effects.blurPasses}
-            blur_radius ${toString cfg.effects.blurRadius}
-            blur_noise 0.02
-            blur_brightness 1.0
-            blur_contrast 1.0
-            blur_saturation 1.0
-          ''}
+          renderWindowRules = lib.concatStringsSep "\n" (
+            map (rule: let
+              cmds =
+                lib.optional (rule.opacity != null) "opacity ${toString rule.opacity}"
+                ++ lib.optional (rule.blur != null) "blur ${boolToEnable rule.blur}"
+                ++ lib.optional (rule.shadows != null) "shadows ${boolToEnable rule.shadows}"
+                ++ lib.optional (rule.dimInactive != null) "dim_inactive ${toString rule.dimInactive}"
+                ++ lib.optional (rule.saturation != null) "saturation ${toString rule.saturation}";
+            in
+              lib.optionalString (cmds != []) "for_window [${rule.criteria}] ${lib.concatStringsSep ", " cmds}")
+            fx.windowRules
+          );
+        in ''
+          # Animations (0 disables animations in SwayFX)
+          animation_duration_ms ${toString (
+            if fx.animations.enable
+            then fx.animations.durationMs
+            else 0
+          )}
 
           # Rounded corners
-          corner_radius ${toString cfg.effects.cornerRadius}
+          corner_radius ${toString fx.corners.radius}
+          smart_corner_radius ${boolToEnable fx.corners.smart}
+
+          # Window Blur (note: windows only show blur if they have <1.0 opacity or transparent backgrounds!)
+          blur ${boolToEnable fx.blur.enable}
+          blur_xray ${boolToEnable fx.blur.xray}
+          blur_passes ${toString fx.blur.passes}
+          blur_radius ${toString fx.blur.radius}
+          blur_noise ${toString fx.blur.noise}
+          blur_brightness ${toString fx.blur.brightness}
+          blur_contrast ${toString fx.blur.contrast}
+          blur_saturation ${toString fx.blur.saturation}
 
           # Shadows
-          ${lib.optionalString cfg.effects.enableShadows ''
-            shadows enable
-            shadows_on_csd disable
-            shadow_blur_radius 15
-            shadow_color #00000099
-            shadow_offset 2 3
-          ''}
+          shadows ${boolToEnable fx.shadows.enable}
+          shadows_on_csd ${boolToEnable fx.shadows.onCsd}
+          shadow_blur_radius ${toString fx.shadows.blurRadius}
+          shadow_offset ${toString fx.shadows.offset.x} ${toString fx.shadows.offset.y}
+          shadow_color ${fx.shadows.color}
+          shadow_inactive_color ${fx.shadows.inactiveColor}
 
           # Inactive window dimming
-          default_dim_inactive ${toString cfg.effects.inactiveDim}
+          default_dim_inactive ${toString fx.dimming.inactive}
+          dim_inactive_colors.unfocused ${fx.dimming.unfocusedColor}
+          dim_inactive_colors.urgent ${fx.dimming.urgentColor}
+
+          # Layer-shell effects (bars, launchers, notifications)
+          ${renderLayerEffects}
+
+          # Per-window FX rules
+          ${renderWindowRules}
         '';
       };
     };

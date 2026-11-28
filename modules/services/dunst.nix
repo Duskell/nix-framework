@@ -6,6 +6,7 @@
 }: let
   inherit (lib) mkIf mkEnableOption mkOption mkPackageOption types;
   cfg = config.framework.services.dunst;
+  stylixEnabled = config.framework.programs.stylix.enable or false;
 
   themeType = types.submodule {
     options = {
@@ -73,25 +74,69 @@ in {
         enable = true;
         inherit (cfg) package configFile iconTheme waylandDisplay;
 
-        settings =
-          lib.recursiveUpdate {
-            global = {
-              width = 350;
-              height = 200;
-              origin = "top-right";
-              offset = "20x50";
-              scale = 0;
-              notification_limit = 5;
+        settings = let
+          defaultSettings = {
+            global =
+              {
+                # Geometry
+                width = "(250, 350)";
+                height = "(0, 200)";
+                origin = "top-right";
+                offset = "(20, 50)";
+                scale = 0;
+                notification_limit = 5;
+                gap_size = 6;
+                padding = 10;
+                horizontal_padding = 12;
 
-              corner_radius = 15;
-              frame_width = 2;
-              frame_color = "#740096";
+                # Wayland / multi-monitor behavior
+                follow = "mouse";
+                layer = "top";
+                force_xwayland = false;
+
+                # Visuals & progress bars
+                corner_radius = 15;
+                frame_width = 2;
+                progress_bar = true;
+                progress_bar_corner_radius = 4;
+
+                # Modern icon resolution
+                enable_recursive_icon_lookup = true;
+                min_icon_size = 32;
+                max_icon_size = 64;
+
+                # Interaction
+                mouse_left_click = "do_action, close_current";
+                mouse_middle_click = "close_all";
+                mouse_right_click = "close_current";
+              }
+              // lib.optionalAttrs (!stylixEnabled) {
+                frame_color = "#740096";
+              };
+
+            urgency_low = {
+              timeout = 4;
             };
             urgency_normal = {
               timeout = 6;
             };
-          }
-          cfg.settings;
+            urgency_critical = {
+              timeout = 0;
+            };
+          };
+        in
+          lib.recursiveUpdate defaultSettings cfg.settings;
+      };
+
+      systemd.user.services.dunst = {
+        Unit = {
+          PartOf = ["graphical-session.target"];
+          After = ["graphical-session.target"];
+        };
+        Service = {
+          Restart = lib.mkForce "on-failure";
+          RestartSec = 2;
+        };
       };
     };
   };
