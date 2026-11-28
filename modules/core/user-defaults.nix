@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }: let
   inherit (lib) mkOption types mkIf;
@@ -13,47 +12,88 @@
     options = {
       cmd = mkOption {
         type = types.str;
-        description = "The exact executable command line string (e.g., 'alacritty', 'vicinae open').";
+        description = "Executable command line string (e.g., 'alacritty', 'vicinae open').";
       };
       desktop = mkOption {
         type = types.nullOr types.str;
-        description = "The exact name of the desktop entry file without extension (e.g., 'Alacritty', 'firefox').";
+        default = null;
+        description = "Exact desktop entry name without '.desktop' (e.g., 'org.kde.dolphin', 'firefox').";
       };
     };
   };
-in {
-  options.framework.defaults = {
-    browser = mkOption {
+
+  mkAppOption = description:
+    mkOption {
       type = types.nullOr appType;
       default = null;
-    };
-    terminal = mkOption {
-      type = types.nullOr appType;
-      default = null;
-    };
-    editor = mkOption {
-      type = types.nullOr appType;
-      default = null;
-    };
-    fileManager = mkOption {
-      type = types.nullOr appType;
-      default = null;
-    };
-    launcher = mkOption {
-      type = types.nullOr appType;
-      default = null;
-    };
-    pdf = mkOption {
-      type = types.nullOr appType;
-      default = null;
-    };
-    zip = mkOption {
-      type = types.nullOr appType;
-      default = null;
+      inherit description;
     };
 
+  # Maps a list of MIME types to an app's .desktop file,
+  # returning {} if the app or its desktop entry is null.
+  mkMimeMap = app: mimes:
+    if app != null && app.desktop != null
+    then lib.genAttrs mimes (_: ["${app.desktop}.desktop"])
+    else {};
+
+  pdfApp =
+    if cfg.pdf != null && cfg.pdf.desktop != null
+    then cfg.pdf
+    else cfg.browser;
+
+  defaultApps =
+    (mkMimeMap cfg.terminal [
+      "x-scheme-handler/ssh"
+      "x-scheme-handler/telnet"
+    ])
+    // (mkMimeMap cfg.browser [
+      "text/html"
+      "application/xhtml+xml"
+      "x-scheme-handler/http"
+      "x-scheme-handler/https"
+      "x-scheme-handler/about"
+      "x-scheme-handler/unknown"
+    ])
+    // (mkMimeMap pdfApp [
+      "application/pdf"
+    ])
+    // (mkMimeMap cfg.editor [
+      "text/plain"
+      "application/x-zerosize"
+      "text/markdown"
+      "application/json"
+      "text/css"
+      "text/javascript"
+      "text/x-chdr"
+      "text/x-csrc"
+      "text/x-java"
+      "text/x-python"
+    ])
+    // (mkMimeMap cfg.fileManager [
+      "inode/directory"
+      "x-scheme-handler/file"
+    ])
+    // (mkMimeMap cfg.zip [
+      "application/zip"
+      "application/x-tar"
+      "application/x-compressed-tar"
+      "application/x-bzip-compressed-tar"
+      "application/x-lzma-compressed-tar"
+      "application/x-xz-compressed-tar"
+    ])
+    // cfg.extraMimeEntries;
+in {
+  options.framework.defaults = {
+    browser = mkAppOption "Default web browser.";
+    terminal = mkAppOption "Default terminal emulator.";
+    editor = mkAppOption "Default text editor.";
+    fileManager = mkAppOption "Default file manager.";
+    launcher = mkAppOption "Default application launcher.";
+    pdf = mkAppOption "Default PDF viewer (falls back to browser).";
+    zip = mkAppOption "Default archive manager.";
+
     extraMimeEntries = mkOption {
-      type = types.attrsOf types.str;
+      type = types.attrsOf (types.either types.str (types.listOf types.str));
       default = {};
       description = "Extra manual XDG MIME application mappings.";
     };
@@ -61,66 +101,22 @@ in {
 
   config = {
     environment.variables = {
+      XDG_DATA_HOME = "$HOME/.local/share";
       EDITOR = mkIf (cfg.editor != null) cfg.editor.cmd;
       VISUAL = mkIf (cfg.editor != null) cfg.editor.cmd;
       BROWSER = mkIf (cfg.browser != null) cfg.browser.cmd;
       TERMINAL = mkIf (cfg.terminal != null) cfg.terminal.cmd;
-
-      DG_DATA_HOME = "$HOME/.local/share";
       FILEMANAGER = mkIf (cfg.fileManager != null) cfg.fileManager.cmd;
     };
 
-    home-manager.users.${primaryUser} = mkIf (desktop.enable && primaryUser != null) {
-      xdg.mimeApps = {
-        enable = true;
-        defaultApplications = let
-          bindMime = app:
-            if app ? desktop && app.desktop != null
-            then "${app.desktop}.desktop"
-            else "";
-        in
-          lib.filterAttrs (name: val: val != "") (
-            {
-              "x-scheme-handler/ssh" = mkIf (cfg.terminal != null) (bindMime cfg.terminal);
-              "x-scheme-handler/telnet" = mkIf (cfg.terminal != null) (bindMime cfg.terminal);
+    home-manager.users = mkIf (desktop.enable && primaryUser != null) {
+      ${primaryUser} = {
+        xdg.configFile."mimeapps.list".force = true;
 
-              "text/html" = mkIf (cfg.browser != null) (bindMime cfg.browser);
-              "x-scheme-handler/http" = mkIf (cfg.browser != null) (bindMime cfg.browser);
-              "x-scheme-handler/https" = mkIf (cfg.browser != null) (bindMime cfg.browser);
-              "x-scheme-handler/about" = mkIf (cfg.browser != null) (bindMime cfg.browser);
-              "x-scheme-handler/unknown" = mkIf (cfg.browser != null) (bindMime cfg.browser);
-
-              "application/pdf" =
-                if (cfg.pdf != null)
-                then (bindMime cfg.pdf)
-                else if (cfg.browser != null)
-                then (bindMime cfg.browser)
-                else "";
-
-              "text/plain" = mkIf (cfg.editor != null) (bindMime cfg.editor);
-              "application/x-zerosize" = mkIf (cfg.editor != null) (bindMime cfg.editor);
-              "text/markdown" = mkIf (cfg.editor != null) (bindMime cfg.editor);
-              "application/json" = mkIf (cfg.editor != null) (bindMime cfg.editor);
-              "text/css" = mkIf (cfg.editor != null) (bindMime cfg.editor);
-              "text/javascript" = mkIf (cfg.editor != null) (bindMime cfg.editor);
-
-              "text/x-chdr" = mkIf (cfg.editor != null) (bindMime cfg.editor);
-              "text/x-csrc" = mkIf (cfg.editor != null) (bindMime cfg.editor);
-              "text/x-java" = mkIf (cfg.editor != null) (bindMime cfg.editor);
-              "text/x-python" = mkIf (cfg.editor != null) (bindMime cfg.editor);
-
-              "inode/directory" = mkIf (cfg.fileManager != null) (bindMime cfg.fileManager);
-              "x-scheme-handler/file" = mkIf (cfg.fileManager != null) (bindMime cfg.fileManager);
-
-              "application/zip" = mkIf (cfg.zip != null) (bindMime cfg.zip);
-              "application/x-tar" = mkIf (cfg.zip != null) (bindMime cfg.zip);
-              "application/x-compressed-tar" = mkIf (cfg.zip != null) (bindMime cfg.zip);
-              "application/x-bzip-compressed-tar" = mkIf (cfg.zip != null) (bindMime cfg.zip);
-              "application/x-lzma-compressed-tar" = mkIf (cfg.zip != null) (bindMime cfg.zip);
-              "application/x-xz-compressed-tar" = mkIf (cfg.zip != null) (bindMime cfg.zip);
-            }
-            // cfg.extraMimeEntries
-          );
+        xdg.mimeApps = {
+          enable = true;
+          defaultApplications = defaultApps;
+        };
       };
     };
   };

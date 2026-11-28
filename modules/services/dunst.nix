@@ -66,9 +66,12 @@ in {
       default = {};
       description = "Options set here are written directly into the dunstrc file.";
     };
+
+    stylixTg = mkEnableOption "Enable to get targeted by stylix.";
   };
 
   config = mkIf cfg.enable {
+    framework.programs.stylix.disableTargets = mkIf (!cfg.stylixTg) ["dunst"];
     home-manager.users.${config.framework.primaryUser} = {
       services.dunst = {
         enable = true;
