@@ -108,12 +108,6 @@ in {
         so kanshi starts cleanly on any machine.
       '';
     };
-
-    extraConfig = mkOption {
-      type = types.lines;
-      default = "";
-      description = "Raw lines appended to ~/.config/kanshi/config.";
-    };
   };
 
   config = mkIf cfg.enable {
@@ -122,7 +116,6 @@ in {
       services.kanshi = {
         enable = true;
         systemdTarget = cfg.systemdTarget;
-        extraConfig = cfg.extraConfig;
 
         settings = let
           globalOutputs = map (o: {output = cleanAttrs o;}) cfg.outputDefaults;
