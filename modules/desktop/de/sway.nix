@@ -137,6 +137,7 @@ in {
       enable = true;
       package = cfg.package;
       wrapperFeatures.gtk = true;
+      extraOptions = lib.optional (!config.framework.drivers.nvidia.useOpenKernelDrivers) "--unsupported-gpu";
     };
 
     services.gnome.gnome-keyring.enable = true;
@@ -165,15 +166,6 @@ in {
 
     security.polkit.enable = true;
 
-    systemd.user.services.low-battery-warning = {
-      wantedBy = ["default.target"];
-
-      serviceConfig = {
-        ExecStart = "${pkgs.low-battery-warning}/bin/low-battery-warning";
-        Restart = "always";
-      };
-    };
-
     home-manager.users.${primaryUser} = {
       services.awww.enable = true;
 
@@ -181,14 +173,42 @@ in {
         sway-contrib.grimshot
       ];
 
+      systemd.user.services.low-battery-warning = {
+        wantedBy = ["graphical-session.target"];
+        partOf = ["graphical-session.target"];
+
+        serviceConfig = {
+          ExecStart = "${pkgs.low-battery-warning}/bin/low-battery-warning";
+          Restart = "on-failure";
+        };
+      };
+
+      systemd.user.services.polkit-gnome-authentication-agent-1 = {
+        Unit = {
+          Description = "polkit-gnome-authentication-agent-1";
+          Wants = ["graphical-session.target"];
+          After = ["graphical-session.target"];
+        };
+        Install = {
+          WantedBy = ["graphical-session.target"];
+        };
+        Service = {
+          Type = "simple";
+          ExecStart = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
+          Restart = "on-failure";
+          RestartSec = 1;
+          TimeoutStopSec = 10;
+        };
+      };
+
       wayland.windowManager.sway = {
-        package = cfg.package;
+        package = null;
         enable = true;
         checkConfig = false;
-        extraOptions =
-          if config.framework.drivers.nvidia.useOpenKernelDrivers == false
-          then ["--unsupported-gpu"]
-          else [];
+        systemd = {
+          enable = true;
+          variables = ["--all"];
+        };
         config = {
           input = {
             "*" = {
@@ -239,7 +259,7 @@ in {
               "${cfg.modKey}+Print" = "exec grimshot save output";
 
               "${cfg.modKey}+Shift+q" = "kill";
-              "${cfg.modKey}+Shift+r" = "exec restart";
+              "${cfg.modKey}+Shift+r" = "reload";
 
               "${cfg.modKey}+Shift+h" = "move left";
               "${cfg.modKey}+Shift+j" = "move down";
@@ -287,38 +307,6 @@ in {
           startup =
             [
               {
-                command = ''
-                  systemctl --user import-environment \
-                    WAYLAND_DISPLAY \
-                    DISPLAY \
-                    XAUTHORITY \
-                    XDG_CURRENT_DESKTOP \
-                    XDG_SESSION_TYPE \
-                    XDG_RUNTIME_DIR \
-                    DBUS_SESSION_BUS_ADDRESS
-                '';
-                always = false;
-              }
-              {
-                command = ''
-                  dbus-update-activation-environment --systemd \
-                    WAYLAND_DISPLAY \
-                    DISPLAY \
-                    XDG_CURRENT_DESKTOP \
-                    XDG_SESSION_TYPE
-                '';
-                always = false;
-              }
-              {
-                command = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
-                always = false;
-              }
-              # {
-              #   command = "systemctl --user start graphical-session.target";
-              #   always = false;
-              #   notification = false;
-              # }
-              {
                 command = "systemctl --user restart low-battery-warning.service";
                 always = false;
               }
@@ -326,7 +314,7 @@ in {
                 command = "awww img ${
                   if config.framework.programs.stylix.enable
                   then "${config.framework.programs.stylix.wallpaper}"
-                  else cfg.wallpaper
+                  else cfg.defaultWallpaper
                 }";
                 always = true;
               }
