@@ -300,7 +300,7 @@ in {
       package = cfg.package;
       xwayland.enable = true;
       wrapperFeatures.gtk = true;
-      extraOptions = lib.optional (!config.framework.drivers.nvidia.useOpenKernelDrivers) "--unsupported-gpu";
+      extraOptions = lib.optional config.framework.drivers.nvidia.enable "--unsupported-gpu";
     };
 
     services.gnome.gnome-keyring.enable = true;
@@ -339,16 +339,10 @@ in {
 
       services.swayidle = {
         enable = true;
-        events = [
-          {
-            event = "before-sleep";
-            command = "${cfg.lockCommand} -f";
-          }
-          {
-            event = "lock";
-            command = "${cfg.lockCommand} -f";
-          }
-        ];
+        events = {
+          before-sleep = "${cfg.lockCommand} -f";
+          lock = "${cfg.lockCommand} -f";
+        };
         timeouts = [
           {
             timeout = 300;

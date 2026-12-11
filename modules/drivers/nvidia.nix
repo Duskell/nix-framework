@@ -41,7 +41,7 @@ in {
 
           nvidiaBusId = lib.mkOption {
             type = lib.types.str;
-            default = "PCI:01:0:0";
+            default = "PCI:1:0:0";
             description = "Make sure to use the correct Bus ID values for your system!";
           };
         };
@@ -67,6 +67,8 @@ in {
         package = cfg.package;
       };
 
+      services.xserver.videoDrivers = ["nvidia"];
+
       # Workaround:
       # https://forums.developer.nvidia.com/t/580-65-06-gtk-4-apps-hang-when-attempting-to-exit-close/341308/3
       environment.sessionVariables = {
@@ -80,10 +82,6 @@ in {
         ]
         ++ lib.optional cfg.powerManagement.enable "nvidia.NVreg_PreserveVideoMemoryAllocations=1";
     }
-
-    (mkIf config.services.xserver.enable {
-      services.xserver.videoDrivers = ["nvidia"];
-    })
 
     # Allow Plymouth to take over ASAP.
     (mkIf (!config.framework.boot.verbose) {
