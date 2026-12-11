@@ -40,7 +40,6 @@ in {
         layout = "hu";
         variant = "standard";
       };
-      console.useXkbConfig = true;
 
       # Make wlroots / Sway inherit the Hungarian XKB layout automatically:
       environment.sessionVariables = {
