@@ -292,6 +292,13 @@ in {
       default = {};
       description = "Custom sway modes.";
     };
+
+    drmDevices = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "/dev/dri/by-path/pci-0000:00:02.0-card:/dev/dri/by-path/pci-0000:01:00.0-card";
+      description = "Colon-separated DRM card paths for WLR_DRM_DEVICES on multi-GPU hosts.";
+    };
   };
 
   config = mkIf (desktop.enable && desktop.environment == "sway") {
@@ -301,6 +308,14 @@ in {
       xwayland.enable = true;
       wrapperFeatures.gtk = true;
       extraOptions = lib.optional config.framework.drivers.nvidia.enable "--unsupported-gpu";
+      extraSessionCommands =
+        lib.optionalString config.framework.drivers.nvidia.prime.enable ''
+          export WLR_RENDERER=gles2
+          export WLR_DRM_NO_MODIFIERS=1
+        ''
+        + lib.optionalString (cfg.drmDevices != null) ''
+          export WLR_DRM_DEVICES="${cfg.drmDevices}"
+        '';
     };
 
     services.gnome.gnome-keyring.enable = true;
