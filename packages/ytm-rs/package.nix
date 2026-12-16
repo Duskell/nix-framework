@@ -29,7 +29,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     hash = "sha256-ZnBSaE12Nj3NeHobdBXSkumHEW3Nv8VhjLQA8FAzJ8Y=";
   };
 
-  cargoHash = lib.fakeHash;
+  cargoHash = "sha256-hpvFyKI9BsP6sjRB+JhwxAEe3BB7O3q8EMK5kcIApUQ=";
 
   nativeBuildInputs =
     [
