@@ -26,7 +26,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "grapedjuice";
     repo = "ytm-rs";
     tag = "v${finalAttrs.version}";
-    hash = lib.fakeHash;
+    hash = "sha256-ZnBSaE12Nj3NeHobdBXSkumHEW3Nv8VhjLQA8FAzJ8Y=";
   };
 
   cargoHash = lib.fakeHash;
